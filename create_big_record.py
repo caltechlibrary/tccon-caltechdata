@@ -13,25 +13,35 @@ password = os.environ["DATACITE"]
 
 d = DataCiteRESTClient(username="CALTECH.LIBRARY", password=password, prefix="10.14291")
 
-metadata = get_metadata("aqbds-t4p06", schema="43", emails=True, validate=False)
+# Pull the template record in the default InvenioRDM metadata format
+template = get_metadata("aqbds-t4p06")
 
 doi = "10.14291/TCCON.GGG2020p1"
 
-metadata["identifiers"] = [{"identifier": doi, "identifierType": "DOI"}]
-metadata["version"] = "GGG2020"
-metadata["titles"] = [{"title": "2020.1 TCCON Data Release"}]
+# Only keep the parts of the record we can submit
+metadata = {
+    "metadata": template["metadata"],
+    "custom_fields": template.get("custom_fields", {}),
+    "access": template["access"],
+    # External DOI managed by these scripts (not the CaltechDATA prefix)
+    "pids": {"doi": {"identifier": doi, "provider": "external"}},
+}
+rdm = metadata["metadata"]
+
+# The template's own DOI should not be carried over as an alternate identifier
+rdm.pop("identifiers", None)
+rdm["version"] = "GGG2020"
+rdm["title"] = "2020.1 TCCON Data Release"
 # Dates
 today = datetime.date.today().isoformat()
-metadata["dates"] = [
-    {"dateType": "Updated", "date": today},
-    {"dateType": "Created", "date": today},
+rdm["dates"] = [
+    {"date": today, "type": {"id": "updated"}},
+    {"date": today, "type": {"id": "created"}},
 ]
-metadata["publicationDate"] = today
-year = today.split("-")[0]
-metadata["publicationYear"] = year
+rdm["publication_date"] = today
 
-license_url = "https://caltech2.osn.mghpcc.org/ini210004tommorrell/{site_doi}/LICENSE.txt"
-metadata["rightsList"] = [{"rightsUri": license_url, "rights": "TCCON Data License"}]
+license_url = f"https://caltech2.osn.mghpcc.org/ini210004tommorrell/{site_doi}/LICENSE.txt"
+rdm["rights"] = [{"title": {"en": "TCCON Data License"}, "link": license_url}]
 
 # Generate new license
 lic_f = open("license-start.txt", "r")
@@ -66,19 +76,20 @@ response = caltechdata_write(
     token,
     [],
     production,
-    schema="43",
     publish=True,
     file_links=file_links,
     community=community,
 )
 
+# Get the DataCite version of the published record for the DOI update
+datacite = get_metadata(response, schema="43")
+
 # Strip contributor emails
-for c in metadata["contributors"]:
+for c in datacite.get("contributors", []):
     if "contributorEmail" in c:
         c.pop("contributorEmail")
-if "publicationDate" in metadata:
-    metadata.pop("publicationDate")
+datacite.pop("publicationDate", None)
 
-doi = d.update_doi(doi, metadata, data_url + str(response))
+doi = d.update_doi(doi, datacite, data_url + str(response))
 
 print(doi)

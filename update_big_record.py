@@ -15,13 +15,26 @@ d = DataCiteRESTClient(username="CALTECH.LIBRARY", password=password, prefix="10
 
 record_id = '2ezry-sp877'
 
-metadata = get_metadata(record_id, schema="43", emails=True)
+# Pull the existing record in the default InvenioRDM metadata format
+existing = get_metadata(record_id)
+
+# Only keep the parts of the record we can submit
+metadata = {
+    "metadata": existing["metadata"],
+    "custom_fields": existing.get("custom_fields", {}),
+    "access": existing["access"],
+    "pids": existing["pids"],
+}
 
 # Add updated date
 today = datetime.date.today().isoformat()
-for date in metadata["dates"]:
-    if date["dateType"] == "Updated":
+dates = metadata["metadata"].setdefault("dates", [])
+updated = [dt for dt in dates if dt["type"]["id"] == "updated"]
+if updated:
+    for date in updated:
         date["date"] = today
+else:
+    dates.append({"date": today, "type": {"id": "updated"}})
 
 doi = "10.14291/TCCON.GGG2020p1"
 
@@ -53,18 +66,19 @@ production = True
 file_links = upload_files(files, doi)
 
 response = caltechdata_edit(
-    record_id, metadata, token, [],  production, schema="43",publish=True,
-    file_links=file_links
+    record_id, metadata, token, [], production, publish=True, file_links=file_links
 )
 print(response)
 
+# Get the DataCite version of the published record for the DOI update
+datacite = get_metadata(record_id, schema="43")
+
 # Strip contributor emails
-for c in metadata["contributors"]:
+for c in datacite.get("contributors", []):
     if "contributorEmail" in c:
         c.pop("contributorEmail")
-if "publicationDate" in metadata:
-    metadata.pop("publicationDate")
+datacite.pop("publicationDate", None)
 
-doi = d.update_doi(doi, metadata)
+doi = d.update_doi(doi, datacite)
 
 print(doi)
