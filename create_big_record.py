@@ -40,7 +40,7 @@ rdm["dates"] = [
 ]
 rdm["publication_date"] = today
 
-license_url = f"https://caltech2.osn.mghpcc.org/ini210004tommorrell/{site_doi}/LICENSE.txt"
+license_url = f"https://caltech2.osn.mghpcc.org/ini210004tommorrell/{doi}/LICENSE.txt"
 rdm["rights"] = [{"title": {"en": "TCCON Data License"}, "link": license_url}]
 
 # Generate new license

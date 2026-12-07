@@ -71,7 +71,7 @@ response = caltechdata_edit(
 print(response)
 
 # Get the DataCite version of the published record for the DOI update
-datacite = get_metadata(record_id, schema="43")
+datacite = get_metadata(record_id, schema="43", validate=False)
 
 # Strip contributor emails
 for c in datacite.get("contributors", []):
